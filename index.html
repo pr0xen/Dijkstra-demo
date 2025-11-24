@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SSSP Interactive Demo — Dijkstra, Bellman-Ford, Johnson (+toy faster-than-Dijkstra)</title>
+<style>
+  body{font-family:Inter,system-ui,Segoe UI,Arial;margin:0;background:#f7fafc;color:#0f172a}
+  .app{display:grid;grid-template-columns:320px 1fr;gap:16px;padding:12px;height:calc(100vh - 50px);box-sizing:border-box} 
+  .panel{background:#fff;border-radius:10px;padding:12px;box-shadow:0 6px 18px rgba(15,23,42,.06);overflow:auto}
+  h2{margin:6px 0 12px;font-size:18px}
+  .graph{height:calc(100vh - 80px);border-radius:8px;background:linear-gradient(180deg,#ffffff,#f2f6fb);display:flex;align-items:center;justify-content:center}
+  svg{width:100%;height:100%}
+  .controls label{display:block;margin:6px 0;font-size:13px}
+  button{padding:6px 10px;border-radius:6px;border:0;background:#0ea5a4;color:white;cursor:pointer;font-size:13px;margin-bottom:4px;}
+  select,input[type=number]{padding:4px;border-radius:6px;border:1px solid #e6eef6;width:100%;box-sizing:border-box;}
+  pre{background:#0b1220;color:#e6f0ff;padding:8px;border-radius:6px;overflow:auto}
+  .legend{font-size:12px}
+  .slide{margin-bottom:8px}
+  .text-section {padding:24px;max-width:800px;margin:auto;}
+</style>
+</head>
+<body>
+<script>
+// Funktion för att dölja/visa sektioner
+function showSection(id){
+  document.querySelectorAll('section').forEach(sec=>sec.style.display='none');
+  const target = document.getElementById(id);
+  if(target) target.style.display='block';
+}
+window.onload = ()=>{ showSection('intro'); }; // Startar på "intro"
+</script>
+
+<nav style="width:100%;background:#0ea5a4;color:white;padding:12px;display:flex;gap:16px;border-bottom:3px solid #0c7978;">
+  <a href="#" onclick="showSection('intro')" style="color:white;text-decoration:none;font-weight:600;">Intro</a>
+  <a href="#" onclick="showSection('algorithms')" style="color:white;text-decoration:none;font-weight:600;">Algorithms</a>
+  <a href="#" onclick="showSection('demo')" style="color:white;text-decoration:none;font-weight:600;">Demo</a>
+  <a href="#" onclick="showSection('presentation')" style="color:white;text-decoration:none;font-weight:600;">Presentation</a>
+</nav>
+
+<section id="intro" class="text-section" style="display:none;">
+<h1>TASK 02 - Advances in Graph Algorithms</h1>
+<p><strong>Task:</strong> Prepare an interactive demo, story and presentation about the recent advances (2022-2025)
+around the classical Dijkstra algorithm: generalization to negative edges; faster-than-Dijkstra
+new algorithm.</p>
+<p><strong>Hints:</strong> Use Gemini Deep Research to collect facts and information on the topic.
+<br>Try Lovable, v0, and/or free version of Chatgpt, to create a demo application of the topic.</br>
+<br>1) In your video presentation (time isn’t limited), explain how the algorithms work and
+the innovations</br>
+<br>2) Explain in general how the generated code works</br>
+<br>3) Demonstrate GenAI literacy using GenAI to complete the task.</p></br>
+</section>
+
+<section id="algorithms" class="text-section" style="display:none;">
+<h1>Shortest Path Algorithms</h1>
+
+<h2>Dijkstra's Algorithm</h2>
+<ul>
+    <li><strong>When to use it:</strong> Use Dijkstra when all edges have positive weights (or zero).
+If there is any negative weight, Dijkstra can make the wrong choice.</li>
+    <li><strong>How it works:</strong> It always picks the node that currently looks closest.
+It keeps locking in the shortest path step-by-step..</li>
+</ul>
+<hr>
+<h2>Bellman–Ford Algorithm</h2>
+<ul>
+    <li><strong>When to use it:</strong> When your graph has negative edges.
+As long as there are no negative cycles, it will always find the correct solution..</li>
+    <li><strong>How it works:</strong> Instead of being greedy like Dijkstra, Bellman–Ford checks every edge many times.
+It slowly corrects the distances until everything is right..</li>
+    <li><strong>Negative Cycles:</strong> After finishing, it checks one more time if any edge can still be improved -> negative cycle exists. And then no shortest path is possible.</li>
+</ul>
+<hr>
+<h2>Johnson's Algorithm</h2>
+<ul>
+    <li><strong>When to use it:</strong> When you want fast shortest paths on graphs that may contain negative edges.</li>
+    <li><strong>How it works:</strong> First uses Bellman–Ford once to “reweight” the graph so all edges become positive, then it uses the fast Dijkstra on the fixed graph.</li>
+</ul>
+<hr>
+<h2>“Shrink the Frontier” (Modern Advances)</h2>
+<ul>
+    <li><strong>What it is:</strong> New research ideas (2020s) that try to go faster than classical Dijkstra.</li>
+    <li><strong>How it works:</strong> Instead of processing one node at a time, the algorithm takes big groups of nodes and handles them together.
+This reduces overhead and can speed things up dramatically on large graphs.</li>
+</ul>
+</section>
+
+<section id="demo" style="display:none; height:calc(100vh - 54px);">
+  <div class="app">
+    <div class="panel">
+      <h2>Interactive SSSP Demo</h2>
+      <div class="controls">
+        <h3>1. Select Algorithm & Source</h3>
+        <label>Choose algorithm
+          <select id="alg">
+            <option value="dijkstra">Dijkstra (non-negative)</option>
+            <option value="bellmanford">Bellman-Ford (handles negative)</option>
+            <option value="johnson">Johnson (reweight + Dijkstra)</option>
+            <option value="toy-shrink">Toy: "Shrink-the-frontier"</option>
+          </select>
+        </label>
+        <label>Source node
+          <select id="source"></select>
+        </label>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="run">Run</button>
+          <button id="reset" style="background:#64748b">Reset Graph</button>
+        </div>
+        <hr style="margin: 12px 0;"/>
+        <h3>2. Load Sample Graphs</h3>
+        <button id="load1">Load: Non-negative (Ring)</button>
+        <button id="load2">Load: Negative (No cycle)</button>
+        <button id="load3">Load: Negative cycle (Demo)</button>
+      </div>
+    </div>
+
+    <div class="panel graph">
+      <svg id="svg"></svg>
+    </div>
+  </div>
+</section>
+
+<section id="presentation" class="text-section" style="display:none;">
+<h1>Presentation: Shortest Path – From GPS to Research</h1>
+<hr>
+
+<h3>Introduction</h3>
+<p><ul>
+  <li>Here’s a quick walk-through of one of the core problems in computer science:
+SingleSource Shortest Path (SSSP) finding the shortest path between points.</li>
+  <li>This problem is essential in real-world applications like GPS navigation, network
+routing, transport planning, and many optimization tasks.</li>
+  <li>Over time, many algorithms have been developed to solve shortest-path problems 
+increasingly efficiently.</li>
+  <li>Our goal in this presentation is to walk through that progression and understand how 
+these ideas evolved. </li>
+</ul></p>
+
+<h3>Dijkstra's algorithm</h3>
+<p><ul>
+  <li>One of the earliest and most influential algorithms for shortest paths is Dijkstra’s 
+algorithm.</li>
+  <li>It works by repeatedly selecting the next node with the smallest known distance — 
+similar to always choosing the currently fastest available route.</li>
+  <li>This strategy makes it efficient and widely used in real systems such as GPS and 
+routing protocols.</li>
+  <li><b>Key limitation</b>: Dijkstra only works correctly when all edge weights are positive.</li>
+  <li>If negative edges are present, the algorithm may make wrong decisions and fail to 
+find the true shortest path.</li>
+<br>This limitation opened the door to new approaches and innovations, which the next parts of 
+our presentation will explore.</br>
+</ul></p>
+
+<h3>Bellman-Ford: Handling Negative Weights</h3>
+<p>Its purpose is the same as other SSSP single source shortest paths algo (edges). Its job is to find the shortest path among different nodes or vertices as they are called. The bellman algorithm implements an V(number of nodes) –1 loops, each loop are called iterations.
+<br>A shortest path never needs to repeat a vertex unless there is a negative cycle.</br>
+<br>With each iterations the algorithm searches for shortest path with more edges(paths)</br>
+<br>The issue with dijsktra algorithim is that its short sighted it when given two paths it will always choose the shorter one not considering future path where had it taken the initial longer pat it could have been there faster.</br>
+<table style="width:100%">
+  <tr>
+    <td><b>Feature</b></td>
+    <td><b>Dijkstra</b></td>
+    <td><b>Bellman–Ford</b></td>
+  </tr>
+  <tr>
+    <td>Handles negative weights</td>
+    <td>No</td>
+    <td>Yes</td>
+  </tr>
+  <tr>
+    <td>Detects negative cycles</td>
+    <td>No</td>
+    <td>Yes</td>
+  </tr>
+  <tr>
+    <td>Time complexity</td>
+    <td>Fast ( (O((V+E)\log V)) ) </td>
+    <td>Slower ( (O(VE)) )</td>
+  </tr>
+  <tr>
+    <td>Algorithm type</td>
+    <td>Greedy</td>
+    <td>Dynamic programming</td>
+  </tr>
+  <tr>
+    <td>Edge relaxations</td>
+    <td>Selective (using priority queue)</td>
+    <td>All edges repeatedly</td>
+  </tr>
+  <tr>
+    <td>When to use</td>
+    <td>Large graphs, no negative edges</td>
+    <td>Graphs with negative edges <br>or need cycle detection</td></br>
+  </tr>
+</table>
+</p>
+
+<h3>Johnson & Modern Advances</h3>
+<p><ul>
+  <li>After seeing the limitations of earlier methods (Dijkstra can’t handle negative
+weights), Johnson’s algorithm was developed to solve shortest paths in large graphs,
+even when negative edges exist.</li>
+  <br><li>It works in two main steps:</br>
+    <br> - Bellman-Ford is used first to adjust all edge weights, so no edges are negative.</br>
+    <br> - Then Dijkstra’s fast algorithm can be safely used from every node.</br></li>
+  <br><li>This clever combination allows Johnson’s algorithm to achieve both:</br>
+    <br> - Speed (like Dijkstra)</br>
+    <br> - Ability to handle negative weights (like Bellman-Ford)</br>
+    <br> - Scales well for large graphs</br></li>
+<h4>Johnson's key idea</h4>
+
+  <li>Each node gets a special “potential value” (h).</li>
+  <li>Edge weights are re-calculated using this potential:
+w’(u, v) = w(u, v) + h(u) – h(v)</li>
+  <li>After transformation, all weights are non-negative, and Dijkstra can be used
+efficiently.</li>
+<h4>Modern advancements</h4>
+  <li>Recent research explores how to find shortest paths even faster by:
+    <br> - Processing groups of nodes together instead of one at a time</br>
+    <br> - Reducing how many nodes are checked — known as <b>“Shrink the Frontier”</b>.</br></li>
+    <br> - Using parallel computations.</br>
+    <br> - These innovations aim to go beyond traditional algorithms, helping solve even
+more complex problems in navigation and network optimization.</br></li>
+</ul></p>
+
+<h3>Conclusion</h3>
+<p>In summary, choosing the right shortest path algorithm depends entirely on the graph's properties. We use Dijkstra for speed on simple graphs, and Bellman-Ford for robustness when facing negative costs or the risk of cycles. The demo page is live now, where you can test these principles yourself!</p>
+</section>
+
+<script>
+// --- Lightweight graph representation & sample graphs ---
+let G = {nodes:[], edges:[]};
+const svg = document.getElementById('svg');
+const sourceSelect = document.getElementById('source');
+const algSel = document.getElementById('alg');
+
+function makeRingGraph(){
+  const n=7; G={nodes:[],edges:[]};
+  for(let i=0;i<n;i++)G.nodes.push({id:i});
+  const w=[2,5,1,3,2,1,9];
+  for(let i=0;i<n;i++){
+    G.edges.push({u:i,v:(i+1)%n,w:w[i]});
+    G.edges.push({u:(i+1)%n,v:i,w:w[i]});
+  }
+}
+function makeNegativeNoCycle(){
+  G={nodes:[],edges:[]};
+  for(let i=0;i<6;i++)G.nodes.push({id:i});
+  addEdge(0,1,2);addEdge(0,2,5);addEdge(1,2,-4);addEdge(2,3,3);addEdge(1,4,1);addEdge(4,5,2);addEdge(3,5,1);
+}
+function makeNegativeCycle(){
+  G={nodes:[],edges:[]};
+  for(let i=0;i<4;i++)G.nodes.push({id:i});
+  // Kant-ID: 0->1 (w=1), 1->2 (w=-2), 2->0 (w=-2), 1->3 (w=2)
+  addEdge(0,1,1);addEdge(1,2,-2);addEdge(2,0,-2);addEdge(1,3,2);
+}
+function addEdge(u,v,w){G.edges.push({u,v,w});}
+
+function render(){
+  svg.innerHTML='';
+  const n=G.nodes.length; 
+  
+  // SLUTGILTIG FIX FÖR SKALNING
+  const viewBoxWidth = 800;
+  const viewBoxHeight = 600;
+
+  svg.setAttribute('viewBox', `0 0 ${viewBoxWidth} ${viewBoxHeight}`);
+  
+  // Beräkna centrum och radie relativt till viewBox-måtten
+  const cx = viewBoxWidth / 2;
+  const cy = viewBoxHeight / 2;
+  const r = Math.min(cx, cy) * 0.75; // Sätter radien till 75% av den minsta dimensionen (300) = 225
+
+  G.nodes.forEach((node,i)=>{node.x=cx + r*Math.cos(2*Math.PI*i/n - Math.PI/2); node.y=cy + r*Math.sin(2*Math.PI*i/n - Math.PI/2)});
+  
+  // edges
+  G.edges.forEach(e=>{
+    const a=G.nodes[e.u], b=G.nodes[e.v];
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',a.x);line.setAttribute('y1',a.y);line.setAttribute('x2',b.x);line.setAttribute('y2',b.y);
+    line.setAttribute('stroke','#c7d2fe');line.setAttribute('marker-end','url(#arrow)');line.setAttribute('stroke-width',2);
+    svg.appendChild(line);
+    
+    let tx_x = (a.x + b.x) / 2;
+    let tx_y = (a.y + b.y) / 2 - 8;
+
+    // JUSTRERINGAR FÖR "Negative Cycle Demo" (4 noder)
+    if (G.nodes.length === 4) {
+      
+      // Kant 0 -> 1 (Vikt 1) : Flytta upp och höger
+      if (e.u === 0 && e.v === 1) {
+        tx_x += 15;
+        tx_y -= 10; 
+      }
+      
+      // Kant 2 -> 0 (Vikt -2) : Flytta ner och vänster
+      if (e.u === 2 && e.v === 0) {
+        tx_x -= 15;
+        tx_y -= 10; 
+      }
+
+      // Kant 1 -> 3 (Vikt 2) : Flytta ner och till vänster (enligt din bild)
+      if (e.u === 1 && e.v === 3) {
+        tx_x -= 15; 
+        tx_y += 10; 
+      }
+    }
+
+    const tx=document.createElementNS('http://www.w3.org/2000/svg','text');
+    tx.setAttribute('x', tx_x);
+    tx.setAttribute('y', tx_y);
+    tx.setAttribute('font-size',12);
+    tx.textContent=e.w;
+    svg.appendChild(tx);
+  });
+  // defs arrow
+  const defs=document.createElementNS('http://www.w3.org/2000/svg','defs');defs.innerHTML=' <marker id="arrow" markerWidth="6" markerHeight="6" refX="10" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#c7d2fe"/></marker>';
+  svg.appendChild(defs);
+  G.nodes.forEach(node=>{
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('transform',`translate(${node.x-24},${node.y-24})`);
+    const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');rect.setAttribute('width',48);rect.setAttribute('height',48);rect.setAttribute('rx',10);rect.setAttribute('fill','#fff');rect.setAttribute('stroke','#0ea5a4');rect.setAttribute('stroke-width',2);
+    const t1=document.createElementNS('http://www.w3.org/2000/svg','text');t1.setAttribute('x',24);t1.setAttribute('y',22);t1.setAttribute('text-anchor','middle');t1.setAttribute('font-size',14);t1.textContent=node.id;
+    const t2=document.createElementNS('http://www.w3.org/2000/svg','text');t2.setAttribute('x',24);t2.setAttribute('y',40);t2.setAttribute('text-anchor','middle');t2.setAttribute('font-size',12);t2.classList.add('dist');t2.textContent='∞';
+    g.appendChild(rect);g.appendChild(t1);g.appendChild(t2);svg.appendChild(g);
+  });
+  updateSourceSelect();
+}
+
+function updateSourceSelect(){sourceSelect.innerHTML='';G.nodes.forEach(n=>{const o=document.createElement('option');o.value=n.id;o.textContent=n.id;sourceSelect.appendChild(o)});
+}
+
+// --- Algorithms (unchanged) ---
+function dijkstra(source){
+  const n = G.nodes.length;
+  const dist = Array(n).fill(Infinity);
+  const prev = Array(n).fill(null);
+  const visited = Array(n).fill(false);
+
+  dist[source] = 0;
+  const pq = new MinHeap();
+  pq.push({ v: source, d: 0 });
+
+  const steps = [];
+
+  while (!pq.empty()) {
+    const u = pq.pop().v;
+    if (visited[u]) continue;
+    visited[u] = true;
+
+    steps.push({ type: 'visit', u, d: dist[u] });
+
+    for (const e of G.edges.filter(x => x.u === u)) {
+
+      // ⭐ IGNORERA NEGATIVA KANTER ⭐
+      if (e.w < 0) continue;
+
+      const v = e.v;
+      const nd = dist[u] + e.w;
+
+      steps.push({ type:'relax', u, v, w:e.w, old:dist[v], new:nd });
+
+      if (nd < dist[v]) {
+        dist[v] = nd;
+        prev[v] = u;
+        pq.push({ v, d: nd });
+      }
+    }
+  }
+
+  return { dist, prev, steps };
+}
+
+function bellmanFord(source){
+  const n=G.nodes.length; const dist=Array(n).fill(Infinity); const prev=Array(n).fill(null); dist[source]=0; const steps=[];
+  for(let it=0;it<n-1;it++){
+    let relaxed=false;
+    for(const e of G.edges){
+      if(dist[e.u]===Infinity) continue;
+      steps.push({type:'relax',u:e.u,v:e.v,w:e.w,old:dist[e.v],new:dist[e.u]+e.w});
+      if(dist[e.u]+e.w < dist[e.v]){dist[e.v]=dist[e.u]+e.w;prev[e.v]=e.u;relaxed=true}
+    }
+    if(!relaxed) break;
+  }
+  // check negative cycle
+  for(const e of G.edges) if(dist[e.u]!==Infinity && dist[e.u]+e.w < dist[e.v]) return {negCycle:true};
+  return {dist,prev,steps};
+}
+
+function johnson(source){
+  // compute potentials with Bellman-Ford from virtual source
+  const n=G.nodes.length; const BFdist=Array(n).fill(Infinity); BFdist.push(0); // virtual node index n
+  // build edges copy with virtual edges
+  const edges = G.edges.map(e=>({u:e.u,v:e.v,w:e.w}));
+  for(let v=0;v<n;v++) edges.push({u:n,v, w:0});
+  // run Bellman-Ford
+  const dist=Array(n+1).fill(Infinity); dist[n]=0;
+  for(let i=0;i<n;i++) for(const e of edges) if(dist[e.u]!==Infinity && dist[e.u]+e.w < dist[e.v]) dist[e.v]=dist[e.u]+e.w;
+  // potentials
+  const phi = dist.slice(0,n);
+  // reweight edges
+  const re={nodes:G.nodes, edges:G.edges.map(e=>({u:e.u,v:e.v,w:e.w + phi[e.u] - phi[e.v]}))};
+  const oldG=G; const saveG=G; G=re; const res=dijkstra(source); G=oldG; // restore
+  // translate distances
+  const finalDist = res.dist.map((d,i)=> d===Infinity?Infinity: d - phi[source] + phi[i]);
+  return {dist:finalDist,prev:res.prev,steps:res.steps};
+}
+
+// Toy shrink-the-frontier illustration (unchanged)
+function toyShrink(source){
+  // Heuristic: when many nodes in pq, pop a batch and relax a subset as "frontier shrinking".
+  const n=G.nodes.length; const dist=Array(n).fill(Infinity); const prev=Array(n).fill(null); dist[source]=0; const visited=Array(n).fill(false);
+  const pq=new MinHeap(); pq.push({v:source,d:0}); const steps=[];
+  while(!pq.empty()){
+    // batch size grows with size of pq but we cap it; this is purely illustrative
+    const batch = Math.max(1, Math.floor(pq.size()/Math.log2(Math.max(2,pq.size()))));
+    const group=[]; for(let i=0;i<batch && !pq.empty();i++){const it=pq.pop(); if(!visited[it.v]) group.push(it.v);}
+    for(const u of group){ if(visited[u]) continue; visited[u]=true; steps.push({type:'visit',u,d:dist[u],note:'grouped'});
+      for(const e of G.edges.filter(x=>x.u==u)){ const v=e.v; const nd=dist[u]+e.w; steps.push({type:'relax',u,v,w:e.w,old:dist[v],new:dist[u]+e.w}); if(nd<dist[v]){dist[v]=nd;prev[v]=u;pq.push({v,d:dist[v]});}}
+    }
+  }
+  return {dist,prev,steps};
+}
+
+// --- UI glue & animation (unchanged) ---
+function showSteps(steps,finalDist){
+  let i=0; const texts = svg.querySelectorAll('text');
+  const interval = setInterval(()=>{
+    if(i>=steps.length){clearInterval(interval); // show final dists
+      G.nodes.forEach((node,idx)=>{const t = svg.querySelectorAll('text.dist')[idx]; t.textContent = finalDist[idx]===Infinity? '∞': finalDist[idx];});
+      return;
+    }
+    const s=steps[i++];
+    if(s.type==='visit'){
+      // highlight node
+    }
+    // optionally display step log (omitted for brevity)
+  },200);
+}
+
+function runSelected(){
+  const source = Number(sourceSelect.value);
+  const alg = algSel.value; let res;
+  if(alg==='dijkstra') res=dijkstra(source);
+  else if(alg==='bellmanford') res=bellmanFord(source);
+  else if(alg==='johnson') res=johnson(source);
+  else if(alg==='toy-shrink') res=toyShrink(source);
+  if(res.negCycle){alert('Negative cycle detected — no finite SSSP solution');return}
+  // update final distances immediately
+  G.nodes.forEach((node,idx)=>{const t = svg.querySelectorAll('text.dist')[idx]; t.textContent = res.dist[idx]===Infinity? '∞': res.dist[idx];});
+}
+
+// --- Minimal binary min-heap (unchanged) ---
+class MinHeap{
+  constructor(){this.a=[]}
+  push(x){this.a.push(x);let i=this.a.length-1;while(i>0){let p=Math.floor((i-1)/2); if(this.a[p].d<=this.a[i].d)break; [this.a[p],this.a[i]]=[this.a[i],this.a[p]];i=p;}}
+  pop(){if(this.a.length===0) return null; const r=this.a[0]; const last=this.a.pop(); if(this.a.length){this.a[0]=last;let i=0;while(true){let l=2*i+1,rp=2*i+2,small=i; if(l<this.a.length && this.a[l].d<this.a[small].d) small=l; if(rp<this.a.length && this.a[rp].d<this.a[small].d) small=rp; if(small===i) break; [this.a[i],this.a[small]]=[this.a[small],this.a[i]]; i=small;} } return r;}
+  empty(){return this.a.length===0}
+  size(){return this.a.length}
+}
+
+// --- controls wiring (unchanged) ---
+document.getElementById('load1').addEventListener('click',()=>{makeRingGraph();render();});
+document.getElementById('load2').addEventListener('click',()=>{makeNegativeNoCycle();render();});
+document.getElementById('load3').addEventListener('click',()=>{makeNegativeCycle();render();});
+document.getElementById('run').addEventListener('click',()=>{runSelected();});
+document.getElementById('reset').addEventListener('click',()=>{render();});
+
+// init
+makeRingGraph();render();
+</script>
+</body>
+</html>
